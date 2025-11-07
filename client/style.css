@@ -1,0 +1,28 @@
+
+:root { --panel:#0b1020; --bg:#0a0f1a; --fg:#e2e8f0; --accent:#22d3ee; }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial; }
+
+#toolbar {
+  position:fixed; top:0; left:0; right:0; height:52px;
+  background:var(--panel); display:flex; align-items:center; gap:12px;
+  padding:8px 12px; box-shadow:0 2px 8px rgba(0,0,0,.3);
+  z-index:10;
+}
+#toolbar label { font-size:14px; }
+#toolbar input[type="range"] { vertical-align:middle; }
+
+#sidebar {
+  position:fixed; top:52px; left:0; bottom:0; width:200px; background:#0f172a; padding:12px; overflow:auto;
+}
+
+#stage {
+  position:fixed; top:52px; left:200px; right:0; bottom:0; background:#111827;
+}
+#stage canvas { position:absolute; left:0; top:0; image-rendering: optimizeSpeed; }
+
+#userList { list-style:none; padding:0; margin:0; }
+#userList li { display:flex; align-items:center; gap:8px; padding:4px 0; }
+.badge { width:10px; height:10px; border-radius:50%; display:inline-block; }
+#roomLabel { margin-left:auto; opacity:.8; }
+#latency { margin-left:12px; opacity:.6; font-size:12px; }

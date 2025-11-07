@@ -1,0 +1,38 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Collaborative Canvas</title>
+  <link rel="stylesheet" href="/client/style.css" />
+</head>
+<body>
+  <div id="toolbar">
+    <label>Tool:
+      <select id="tool">
+        <option value="brush">Brush</option>
+        <option value="eraser">Eraser</option>
+      </select>
+    </label>
+    <label>Color: <input type="color" id="color" value="#0ea5e9"/></label>
+    <label>Width: <input type="range" id="width" min="1" max="40" value="6"/></label>
+    <button id="undo" title="Global Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Global Redo (Ctrl+Y)">Redo</button>
+    <span id="roomLabel"></span>
+    <span id="latency"></span>
+  </div>
+
+  <div id="sidebar">
+    <h3>Online</h3>
+    <ul id="userList"></ul>
+  </div>
+
+  <div id="stage">
+    <canvas id="staticCanvas"></canvas>
+    <canvas id="liveCanvas"></canvas>
+  </div>
+
+  <script type="module" src="/client/main.js"></script>
+</body>
+</html>

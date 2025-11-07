@@ -13,6 +13,8 @@ npm start
 
 Now open two browser windows at: http://localhost:3000
 
+Deployed using Render: https://collaborative-canvas-fruk.onrender.com/
+
 ## ✨ Features
 - Brush + Eraser, colors, stroke width
 - Real-time sync (streamed points, not just after stroke ends)

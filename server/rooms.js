@@ -9,7 +9,7 @@ const COLORS = [
 
 function createRoom(name) {
   const state = createDrawingState(name);
-  const users = new Map(); // id -> {id,nickname,color}
+  const users = new Map();
   let colorIdx = 0;
 
   function listUsers() {
@@ -50,7 +50,7 @@ function createRoom(name) {
 }
 
 export function createRooms() {
-  const map = new Map(); // name -> room
+  const map = new Map();
 
   function getOrCreate(name) {
     if (!map.has(name)) {

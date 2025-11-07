@@ -16,15 +16,19 @@
       </select>
     </label>
     <label>Color: <input type="color" id="color" value="#0ea5e9"/></label>
-    <label>Width: <input type="range" id="width" min="1" max="40" value="6"/></label>
+    <label>Width: <input type="range" id="width" min="1" max="100" value="6"/><span id="widthValue">6</span></label>
+    <div class="toolbar-divider"></div>
     <button id="undo" title="Global Undo (Ctrl+Z)">Undo</button>
     <button id="redo" title="Global Redo (Ctrl+Y)">Redo</button>
-    <span id="roomLabel"></span>
-    <span id="latency"></span>
+    <div class="toolbar-spacer"></div>
+    <div class="status-group">
+      <span id="roomLabel"></span>
+      <span id="latency"></span>
+    </div>
   </div>
 
   <div id="sidebar">
-    <h3>Online</h3>
+    <h3>Online Users <span id="userCount">(0)</span></h3>
     <ul id="userList"></ul>
   </div>
 

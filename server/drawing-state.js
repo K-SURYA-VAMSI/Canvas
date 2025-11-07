@@ -1,11 +1,10 @@
 
 export function createDrawingState(name) {
-  const opLog = [];     // committed ops in order
-  const redoStack = []; // undone ops for redo
+  const opLog = [];
+  const redoStack = [];
   let seq = 0;
 
   function commit(op) {
-    // op: {id,color,width,mode,path[],userId,createdAt}
     const committed = {
       ...op,
       path: Array.isArray(op.path) ? op.path.map(p => ({ x: p.x, y: p.y })) : [],

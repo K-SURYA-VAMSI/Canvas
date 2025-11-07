@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const toolEl = $('tool');
 const colorEl = $('color');
 const widthEl = $('width');
+const widthValueEl = $('widthValue');
 const undoBtn = $('undo');
 const redoBtn = $('redo');
 
@@ -12,9 +13,9 @@ const staticCtx = staticCanvas.getContext('2d');
 const liveCtx = liveCanvas.getContext('2d');
 
 const DPR = Math.max(1, window.devicePixelRatio || 1);
-const cursors = new Map(); // id -> {x,y,color}
-const ops = []; // committed op log (mirror of server)
-const liveStrokes = new Map(); // id -> path while drawing
+const cursors = new Map();
+const ops = [];
+const liveStrokes = new Map();
 
 let socket = null;
 
@@ -42,22 +43,31 @@ function toCanvasXY(e) {
   return { x, y };
 }
 function renderUsers(list) {
-  const ul = $('userList');
-  ul.innerHTML = '';
-  list.forEach(u => {
-    const li = document.createElement('li');
-    const dot = document.createElement('span');
-    dot.className = 'badge';
-    dot.style.background = u.color;
-    li.appendChild(dot);
-    li.appendChild(document.createTextNode(' ' + (u.nickname || u.id)));
-    ul.appendChild(li);
-    if (u.id === myId) myColor = u.color;
-  });
+  try {
+    if (!Array.isArray(list)) return;
+    const ul = $('userList');
+    const countEl = $('userCount');
+    if (!ul || !countEl) return;
+    ul.innerHTML = '';
+    countEl.textContent = `(${list.length})`;
+    list.forEach(u => {
+      if (!u || !u.id) return;
+      const li = document.createElement('li');
+      const dot = document.createElement('span');
+      dot.className = 'badge';
+      dot.style.background = '#22c55e';
+      li.appendChild(dot);
+      li.appendChild(document.createTextNode(' ' + (u.nickname || u.id)));
+      ul.appendChild(li);
+      if (u.id === myId) myColor = u.color;
+    });
+  } catch (err) {
+    console.error('Render users error:', err);
+  }
 }
 function drawCursors() {
   liveCtx.save();
-  liveCtx.setTransform(1,0,0,1,0,0); // device pixels already set by DPR
+  liveCtx.setTransform(1,0,0,1,0,0);
   liveCtx.clearRect(0,0,liveCanvas.width, liveCanvas.height);
   liveCtx.lineJoin = 'round';
   liveCtx.lineCap = 'round';
@@ -103,30 +113,37 @@ function requestDraw() {
   }
 }
 function rebuildStatic() {
-  staticCtx.setTransform(1,0,0,1,0,0);
-  staticCtx.clearRect(0,0,staticCanvas.width, staticCanvas.height);
-  staticCtx.lineJoin = 'round';
-  staticCtx.lineCap = 'round';
-  for (const op of ops) {
-    staticCtx.save();
-    if (op.mode === 'eraser') {
-      staticCtx.globalCompositeOperation = 'destination-out';
-      staticCtx.strokeStyle = 'rgba(0,0,0,1)';
-    } else {
-      staticCtx.globalCompositeOperation = 'source-over';
-      staticCtx.strokeStyle = op.color;
+  try {
+    if (!staticCtx || !staticCanvas) return;
+    staticCtx.setTransform(1,0,0,1,0,0);
+    staticCtx.clearRect(0,0,staticCanvas.width, staticCanvas.height);
+    staticCtx.lineJoin = 'round';
+    staticCtx.lineCap = 'round';
+    for (const op of ops) {
+      if (!op || !Array.isArray(op.path) || op.path.length === 0) continue;
+      staticCtx.save();
+      if (op.mode === 'eraser') {
+        staticCtx.globalCompositeOperation = 'destination-out';
+        staticCtx.strokeStyle = 'rgba(0,0,0,1)';
+      } else {
+        staticCtx.globalCompositeOperation = 'source-over';
+        staticCtx.strokeStyle = op.color || '#000000';
+      }
+      staticCtx.lineWidth = (op.width || 1) * DPR;
+      staticCtx.beginPath();
+      for (let i=0;i<op.path.length;i++) {
+        const p = op.path[i];
+        if (typeof p.x !== 'number' || typeof p.y !== 'number') continue;
+        if (i===0) staticCtx.moveTo(p.x, p.y);
+        else staticCtx.lineTo(p.x, p.y);
+      }
+      staticCtx.stroke();
+      staticCtx.restore();
     }
-    staticCtx.lineWidth = op.width * DPR;
-    staticCtx.beginPath();
-    for (let i=0;i<op.path.length;i++) {
-      const p = op.path[i];
-      if (i===0) staticCtx.moveTo(p.x, p.y);
-      else staticCtx.lineTo(p.x, p.y);
-    }
-    staticCtx.stroke();
-    staticCtx.restore();
+    requestDraw();
+  } catch (err) {
+    console.error('Rebuild static error:', err);
   }
-  requestDraw();
 }
 function onPointerDown(e) {
   e.preventDefault();
@@ -176,11 +193,12 @@ window.addEventListener('keydown', (e)=>{
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='y') { socket?.emit('redo'); }
 });
 
-// --- Toolbar ---
+widthEl.addEventListener('input', (e) => {
+  widthValueEl.textContent = e.target.value;
+});
 undoBtn.onclick = ()=> socket?.emit('undo');
 redoBtn.onclick = ()=> socket?.emit('redo');
 
-// --- API for websocket handlers ---
 const api = {
   onPresence(state) {
     if (state?.self?.id) {
@@ -189,56 +207,93 @@ const api = {
     renderUsers(state.users);
   },
   onCursor({ id, x, y, color }) {
-    cursors.set(id, {x,y,color});
-    requestDraw();
+    try {
+      if (!id || typeof x !== 'number' || typeof y !== 'number') return;
+      cursors.set(id, {x,y,color});
+      requestDraw();
+    } catch (err) {
+      console.error('Cursor handler error:', err);
+    }
   },
   onStrokeStart(s) {
-    if (s.id === currentId) return; // ours already live
-    liveStrokes.set(s.id, { id:s.id, color:s.color, width:s.width, mode:s.mode, path:[s.start] });
-    requestDraw();
+    try {
+      if (!s || !s.id || s.id === currentId) return;
+      if (!s.start || typeof s.start.x !== 'number' || typeof s.start.y !== 'number') return;
+      liveStrokes.set(s.id, { id:s.id, color:s.color, width:s.width, mode:s.mode, path:[s.start] });
+      requestDraw();
+    } catch (err) {
+      console.error('Stroke start handler error:', err);
+    }
   },
   onStrokePoint(p) {
-    const s = liveStrokes.get(p.id);
-    if (!s) return;
-    s.path.push({x:p.x, y:p.y});
-    requestDraw();
+    try {
+      if (!p || !p.id || typeof p.x !== 'number' || typeof p.y !== 'number') return;
+      const s = liveStrokes.get(p.id);
+      if (!s) return;
+      s.path.push({x:p.x, y:p.y});
+      requestDraw();
+    } catch (err) {
+      console.error('Stroke point handler error:', err);
+    }
   },
   onStrokeEnd(e) {
-    // nothing extra; commit will finalize
   },
   onCommitAck({ id, seq }) {
-    // could reconcile ordering; we already appended optimistically
   },
   onOpCommit({ op }) {
-    if (!op) return;
-    // Drop any live stroke for this op (remote users)
-    liveStrokes.delete(op.id);
-    const idx = ops.findIndex(existing => existing.id === op.id);
-    if (idx >= 0) {
-      ops[idx] = op;
-    } else {
-      ops.push(op);
+    try {
+      if (!op || !op.id || !Array.isArray(op.path)) return;
+      liveStrokes.delete(op.id);
+      const idx = ops.findIndex(existing => existing.id === op.id);
+      if (idx >= 0) {
+        ops[idx] = op;
+      } else {
+        ops.push(op);
+      }
+      rebuildStatic();
+    } catch (err) {
+      console.error('Op commit handler error:', err);
     }
-    rebuildStatic();
   },
   onOpRemove(id) {
-    const idx = ops.findIndex(o=>o.id===id);
-    if (idx>=0) { ops.splice(idx,1); rebuildStatic(); }
+    try {
+      if (!id) return;
+      const idx = ops.findIndex(o=>o.id===id);
+      if (idx>=0) { ops.splice(idx,1); rebuildStatic(); }
+    } catch (err) {
+      console.error('Op remove handler error:', err);
+    }
   },
   onOpReadd(op) {
-    ops.push(op); rebuildStatic();
+    try {
+      if (!op || !op.id || !Array.isArray(op.path)) return;
+      ops.push(op);
+      rebuildStatic();
+    } catch (err) {
+      console.error('Op readd handler error:', err);
+    }
   },
   onFullState(roomState) {
-    ops.splice(0, ops.length, ...roomState.ops);
-    rebuildStatic();
+    try {
+      if (!roomState || !Array.isArray(roomState.ops)) return;
+      ops.splice(0, ops.length, ...roomState.ops);
+      rebuildStatic();
+    } catch (err) {
+      console.error('Full state handler error:', err);
+    }
   }
 };
 
 export const canvasHandlers = api;
 
-// Layout init
 export function initCanvas(ioSocket) {
-  socket = ioSocket;
-  resize();
-  socket.emit('state:request');
+  try {
+    socket = ioSocket;
+    resize();
+    if (socket && socket.connected) {
+      socket.emit('state:request');
+    }
+  } catch (err) {
+    console.error('Canvas init error:', err);
+  }
 }

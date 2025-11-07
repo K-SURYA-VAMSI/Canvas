@@ -30,6 +30,5 @@ Open two or more tabs/windows to the same `?room=` URL. Draw simultaneously, use
 - Eraser uses compositing; removing a past stroke requires a cheap full re-render of the static layer from the op log.
 - No authentication; users are anonymous session IDs.
 
-## ⏱ Time Spent
-Implementation + docs prepared for demonstration.
+
 

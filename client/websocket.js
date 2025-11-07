@@ -7,21 +7,56 @@ const nickname = params.get('name') || null;
 
 document.getElementById('roomLabel').textContent = `Room: ${room}`;
 
-// Socket.IO
 import { io } from '/socket.io/socket.io.esm.min.js';
-export const socket = io({ transports:['websocket'] });
+export const socket = io({ transports:['websocket'], reconnection: true, reconnectionAttempts: 5, reconnectionDelay: 1000 });
 
 let lastPing = 0;
+let reconnectTimeout = null;
+
 socket.on('connect', () => {
-  socket.emit('join', { room, nickname });
-  lastPing = performance.now();
-  socket.emit('ping');
+  try {
+    socket.emit('join', { room, nickname });
+    lastPing = performance.now();
+    socket.emit('ping');
+    const latencyEl = document.getElementById('latency');
+    if (latencyEl) latencyEl.textContent = 'Connected';
+  } catch (err) {
+    console.error('Connection setup error:', err);
+  }
+});
+
+socket.on('disconnect', (reason) => {
+  const latencyEl = document.getElementById('latency');
+  if (latencyEl) latencyEl.textContent = 'Disconnected';
+  console.warn('Disconnected:', reason);
+});
+
+socket.on('connect_error', (err) => {
+  console.error('Connection error:', err);
+  const latencyEl = document.getElementById('latency');
+  if (latencyEl) latencyEl.textContent = 'Connection failed';
+});
+
+socket.on('error', (err) => {
+  console.error('Socket error:', err);
+  if (err.message) {
+    alert('Error: ' + err.message);
+  }
 });
 
 socket.on('pong', () => {
-  const rtt = Math.round(performance.now() - lastPing);
-  document.getElementById('latency').textContent = `~${rtt}ms`;
-  setTimeout(() => { lastPing = performance.now(); socket.emit('ping'); }, 2000);
+  try {
+    const rtt = Math.round(performance.now() - lastPing);
+    const latencyEl = document.getElementById('latency');
+    if (latencyEl) latencyEl.textContent = `~${rtt}ms`;
+    if (reconnectTimeout) clearTimeout(reconnectTimeout);
+    reconnectTimeout = setTimeout(() => {
+      lastPing = performance.now();
+      socket.emit('ping');
+    }, 2000);
+  } catch (err) {
+    console.error('Pong handler error:', err);
+  }
 });
 
 export function setupWSHandlers(api) {

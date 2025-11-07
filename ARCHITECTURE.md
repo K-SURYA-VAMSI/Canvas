@@ -8,6 +8,8 @@
 4. **Commit**: When a stroke ends, client sends `op:commit` with full path. Server appends to the **opLog** (per-room), assigns a `seq`, and broadcasts `op:commit:ack` to all. Clients move the stroke from live layer to static layer.
 5. **Undo/Redo**: Any client can `undo`/`redo`. Server pops/pushes from opLog (global order) and broadcasts `op:remove`/`op:readd`. Clients re-render the static layer from opLog.
 
+![Data Flow Diagram](./data-flow-diagram.png)
+
 ```
 [Pointer] -> [Client Live Layer + emit] -> [Server] -> [Broadcast] -> [Other Clients Live Layer]
                                                        \-> [Commit] -> [opLog] -> [All Static Layers]
